@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PodPantry Planner 🌱</title>
+<meta name="description" content="A seasonal veggie garden planner for a Large Vegepod in Sydney. Track growth stages, get harvest-based recipes, and plan your autumn/winter bed.">
+<meta property="og:title" content="PodPantry Planner 🌱">
+<meta property="og:description" content="Track your Vegepod crops, mark growth stages, and unlock recipes based on what's ready to pick.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Fallback fonts while Google Fonts loads or if offline */
+</style>
+<style>
+  :root {
+    --soil: #2c1a0e;
+    --earth: #5c3d1e;
+    --moss: #4a6741;
+    --sage: #7a9e6f;
+    --leaf: #9ab87a;
+    --cream: #f5f0e8;
+    --parchment: #ede5d0;
+    --straw: #c9b882;
+    --rust: #b85c38;
+    --fog: #e8e0d0;
+    --ink: #1a1208;
+    --stage-planted: #3d7a2e;
+    --stage-developing: #5aaa3a;
+    --stage-ready: #2ecc71;
+    --stage-cleared: #888;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--cream); color: var(--ink); font-family: 'DM Mono', monospace; min-height: 100vh; overflow-x: hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:9999; opacity:0.4; }
+
+  header { background: var(--soil); padding: 0; position: relative; overflow: hidden; }
+  header::after { content:''; position:absolute; bottom:0; left:0; right:0; height:4px; background:repeating-linear-gradient(90deg,var(--moss) 0px,var(--moss) 8px,var(--sage) 8px,var(--sage) 16px,var(--leaf) 16px,var(--leaf) 24px,var(--straw) 24px,var(--straw) 32px); }
+  .header-inner { max-width:1100px; margin:0 auto; padding:2.5rem 2rem 2rem; display:flex; align-items:flex-end; gap:2rem; justify-content:space-between; }
+  .header-title { display:flex; flex-direction:column; gap:0.25rem; }
+  .header-eyebrow { font-size:0.65rem; font-weight:400; letter-spacing:0.25em; text-transform:uppercase; color:var(--sage); opacity:0.8; }
+  h1 { font-family:'Playfair Display',serif; font-size:clamp(2rem,5vw,3.5rem); font-weight:700; color:var(--cream); line-height:1; letter-spacing:-0.02em; }
+  h1 em { font-style:italic; color:var(--leaf); }
+  .header-meta { text-align:right; color:var(--fog); opacity:0.6; font-size:0.7rem; line-height:1.8; letter-spacing:0.05em; }
+  .bed-stats { display:flex; gap:0.5rem; margin-top:1rem; flex-wrap:wrap; }
+  .stat-pill { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); color:var(--fog); padding:0.3rem 0.8rem; border-radius:999px; font-size:0.65rem; letter-spacing:0.08em; }
+
+  nav { background:var(--parchment); border-bottom:2px solid var(--straw); position:sticky; top:0; z-index:100; box-shadow:0 2px 12px rgba(44,26,14,0.08); overflow-x:auto; }
+  .nav-inner { max-width:1100px; margin:0 auto; padding:0 2rem; display:flex; gap:0; }
+  .tab-btn { background:none; border:none; border-bottom:3px solid transparent; padding:1rem 1.2rem; font-family:'DM Mono',monospace; font-size:0.7rem; font-weight:500; letter-spacing:0.1em; text-transform:uppercase; color:var(--earth); cursor:pointer; transition:all 0.2s; margin-bottom:-2px; white-space:nowrap; }
+  .tab-btn:hover { color:var(--moss); }
+  .tab-btn.active { color:var(--moss); border-bottom-color:var(--moss); background:rgba(74,103,65,0.06); }
+
+  main { max-width:1100px; margin:0 auto; padding:2.5rem 2rem; }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; animation:fadeUp 0.35s ease forwards; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .section-label { font-size:0.62rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--earth); opacity:0.6; margin-bottom:1.5rem; }
+
+  /* ── BED MAP ── */
+  .bed-diagram { border:2px solid var(--earth); border-radius:6px; overflow:hidden; background:var(--soil); }
+  .bed-header-bar { background:var(--earth); padding:0.6rem 1.2rem; font-size:0.62rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--cream); opacity:0.9; display:flex; justify-content:space-between; }
+  .bed-rows { padding:0.75rem; display:flex; flex-direction:column; gap:0.5rem; }
+  .bed-row { display:grid; grid-template-columns:60px 1fr; gap:0.75rem; align-items:stretch; }
+  .row-label { font-size:0.52rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--straw); opacity:0.6; display:flex; align-items:center; line-height:1.4; }
+  .row-cells { display:grid; grid-template-columns:repeat(4,1fr); gap:0.4rem; }
+
+  .bed-cell {
+    background:rgba(255,255,255,0.04);
+    border:2px solid rgba(255,255,255,0.09);
+    border-radius:8px;
+    padding:0.75rem 0.4rem 0.55rem;
+    display:flex; flex-direction:column; align-items:center; gap:0.3rem;
+    cursor:pointer;
+    transition:all 0.18s;
+    user-select:none;
+  }
+  .bed-cell:hover { transform:scale(1.04); border-color:rgba(255,255,255,0.28); }
+  .bed-cell:active { transform:scale(0.96); }
+  .cell-emoji { font-size:1.7rem; line-height:1; }
+  .cell-name { font-size:0.56rem; letter-spacing:0.06em; text-transform:uppercase; text-align:center; color:var(--fog); line-height:1.3; }
+  .cell-stage-pip { width:7px; height:7px; border-radius:50%; margin-top:1px; flex-shrink:0; }
+
+  .bed-cell[data-stage="empty"]      { border-color:rgba(255,255,255,0.08); }
+  .bed-cell[data-stage="planted"]    { border-color:var(--stage-planted); background:rgba(61,122,46,0.16); }
+  .bed-cell[data-stage="developing"] { border-color:var(--stage-developing); background:rgba(90,170,58,0.18); }
+  .bed-cell[data-stage="ready"]      { border-color:var(--stage-ready); background:rgba(46,204,113,0.2); box-shadow:0 0 14px rgba(46,204,113,0.22); }
+  .bed-cell[data-stage="cleared"]    { border-color:rgba(136,136,136,0.25); background:rgba(0,0,0,0.18); opacity:0.45; }
+
+  .bed-cell[data-stage="empty"]      .cell-stage-pip { background:rgba(255,255,255,0.14); }
+  .bed-cell[data-stage="planted"]    .cell-stage-pip { background:var(--stage-planted); }
+  .bed-cell[data-stage="developing"] .cell-stage-pip { background:var(--stage-developing); }
+  .bed-cell[data-stage="ready"]      .cell-stage-pip { background:var(--stage-ready); }
+  .bed-cell[data-stage="cleared"]    .cell-stage-pip { background:var(--stage-cleared); }
+
+  .stage-legend { display:flex; gap:1rem; flex-wrap:wrap; padding:0.85rem 1.2rem; background:var(--parchment); border-radius:4px; border:1px solid var(--straw); margin-top:1rem; }
+  .stage-legend-item { display:flex; align-items:center; gap:0.45rem; font-size:0.62rem; color:var(--earth); }
+  .stage-legend-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+
+  /* ── MODAL ── */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.62); z-index:200; display:flex; align-items:center; justify-content:center; padding:1rem; animation:fadein 0.14s ease; }
+  @keyframes fadein { from{opacity:0} to{opacity:1} }
+  .modal { background:var(--cream); border-radius:18px; padding:2rem 1.75rem; width:100%; max-width:330px; box-shadow:0 24px 64px rgba(0,0,0,0.35); animation:slideup 0.18s ease; }
+  @keyframes slideup { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
+  .modal-crop-emoji { font-size:2.5rem; line-height:1; margin-bottom:0.5rem; display:block; }
+  .modal-crop-name { font-family:'Playfair Display',serif; font-size:1.7rem; font-weight:700; color:var(--soil); margin-bottom:0.2rem; line-height:1.1; }
+  .modal-subtitle { font-size:0.6rem; letter-spacing:0.22em; text-transform:uppercase; color:var(--earth); opacity:0.55; margin-bottom:1.4rem; }
+  .stage-btn { width:100%; padding:0.85rem 1rem; border-radius:10px; border:2px solid transparent; font-family:'DM Mono',monospace; font-size:0.72rem; font-weight:500; letter-spacing:0.08em; text-transform:uppercase; cursor:pointer; margin-bottom:0.55rem; transition:all 0.14s; display:flex; align-items:center; gap:0.7rem; }
+  .stage-btn:last-of-type { margin-bottom:0; }
+  .stage-btn.btn-active { box-shadow:0 2px 14px rgba(0,0,0,0.14); font-weight:700; }
+  .s-empty    { background:#f0ebe0; color:#999; border-color:#ddd; }
+  .s-planted  { background:#e6f5dc; color:#2a6018; border-color:#9ad07a; }
+  .s-developing { background:#d2eebc; color:#1a5a08; border-color:#6ab84a; }
+  .s-ready    { background:#2ecc71; color:#fff; border-color:#27ae60; }
+  .s-cleared  { background:#eeeeee; color:#aaa; border-color:#ddd; }
+  .stage-btn-icon { font-size:1.05rem; }
+  .modal-cancel { width:100%; background:none; border:none; font-family:'DM Mono',monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--earth); opacity:0.45; cursor:pointer; margin-top:1.2rem; padding:0.45rem; }
+  .modal-cancel:hover { opacity:0.7; }
+
+  /* ── KITCHEN ── */
+  .kitchen-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:2rem; flex-wrap:wrap; }
+  .kitchen-intro { font-size:0.72rem; color:var(--earth); line-height:1.75; max-width:520px; }
+  .ready-count-pill { background:var(--moss); color:var(--cream); padding:0.45rem 1rem; border-radius:999px; font-size:0.64rem; letter-spacing:0.1em; white-space:nowrap; align-self:flex-start; }
+  .no-harvest { text-align:center; padding:4rem 2rem; color:var(--earth); }
+  .no-harvest .big-emoji { font-size:3.2rem; display:block; margin-bottom:1rem; }
+  .no-harvest p { font-size:0.78rem; line-height:1.9; opacity:0.6; }
+
+  .recipe-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:1.5rem; }
+  .recipe-card { background:var(--cream); border:1px solid var(--straw); border-radius:10px; overflow:hidden; transition:box-shadow 0.2s,transform 0.2s; }
+  .recipe-card:hover { box-shadow:0 6px 24px rgba(44,26,14,0.13); transform:translateY(-2px); }
+  .recipe-card-head { background:var(--soil); padding:1.2rem 1.4rem; display:flex; align-items:flex-start; gap:0.85rem; }
+  .recipe-big-emoji { font-size:2.2rem; line-height:1; flex-shrink:0; }
+  .recipe-title { font-family:'Instrument Serif',serif; font-size:1.15rem; color:var(--cream); line-height:1.2; }
+  .recipe-timing { font-size:0.6rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--sage); margin-top:0.25rem; }
+  .recipe-body { padding:1.2rem 1.4rem; display:flex; flex-direction:column; gap:0.85rem; }
+  .mini-label { font-size:0.54rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--earth); opacity:0.5; margin-bottom:0.35rem; }
+  .tag-row { display:flex; flex-wrap:wrap; gap:0.4rem; }
+  .tag { font-size:0.62rem; padding:0.18rem 0.52rem; border-radius:999px; letter-spacing:0.05em; }
+  .tag-ready  { background:rgba(46,204,113,0.15); color:#1a7a42; border:1px solid rgba(46,204,113,0.3); }
+  .tag-pantry { background:var(--parchment); color:var(--earth); border:1px solid var(--straw); }
+  .recipe-method { font-size:0.72rem; color:var(--earth); line-height:1.8; }
+  .recipe-tip { font-size:0.67rem; color:var(--earth); opacity:0.6; font-style:italic; border-top:1px solid var(--parchment); padding-top:0.8rem; line-height:1.6; }
+
+  /* ── CROPS ── */
+  .filter-bar { display:flex; gap:0.5rem; margin-bottom:1.5rem; flex-wrap:wrap; align-items:center; }
+  .filter-btn { background:none; border:1px solid var(--straw); padding:0.35rem 0.9rem; font-family:'DM Mono',monospace; font-size:0.62rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--earth); border-radius:999px; cursor:pointer; transition:all 0.2s; }
+  .filter-btn:hover,.filter-btn.active { background:var(--moss); border-color:var(--moss); color:var(--cream); }
+  .crop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1px; background:var(--straw); border:1px solid var(--straw); border-radius:4px; overflow:hidden; }
+  .crop-card { background:var(--cream); padding:1.25rem 1.4rem; display:flex; flex-direction:column; gap:0.6rem; transition:background 0.2s; position:relative; }
+  .crop-card:hover { background:var(--fog); }
+  .crop-card::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; }
+  .crop-card[data-group="Seedling"]::before { background:var(--leaf); }
+  .crop-card[data-group="Seedling/Herb pot"]::before { background:var(--sage); }
+  .crop-card[data-group="Direct sow"]::before { background:var(--rust); }
+  .crop-card[data-group="Spring later"]::before { background:var(--straw); }
+  .crop-name { font-family:'Instrument Serif',serif; font-size:1.05rem; color:var(--soil); line-height:1.2; }
+  .crop-group { font-size:0.6rem; letter-spacing:0.18em; text-transform:uppercase; padding:0.2rem 0.5rem; border-radius:2px; display:inline-flex; align-self:flex-start; }
+  .cg-seedling  { background:rgba(154,184,122,0.2); color:var(--moss); }
+  .cg-herb      { background:rgba(122,158,111,0.15); color:var(--moss); }
+  .cg-direct    { background:rgba(184,92,56,0.12); color:var(--rust); }
+  .cg-spring    { background:rgba(201,184,130,0.25); color:var(--earth); }
+  .crop-timing { display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; font-size:0.65rem; }
+  .timing-item { display:flex; flex-direction:column; gap:0.1rem; }
+  .timing-label { font-size:0.55rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--earth); opacity:0.55; }
+  .timing-value { color:var(--soil); font-weight:500; }
+  .crop-position { font-size:0.65rem; color:var(--earth); opacity:0.7; display:flex; align-items:center; gap:0.4rem; }
+  .crop-position::before { content:'◈'; font-size:0.5rem; color:var(--sage); }
+  .crop-notes { font-size:0.68rem; color:var(--earth); font-style:italic; line-height:1.5; border-top:1px solid var(--parchment); padding-top:0.6rem; margin-top:0.2rem; opacity:0.8; }
+
+  /* ── CALENDAR ── */
+  .calendar-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:1px; background:var(--straw); border:1px solid var(--straw); border-radius:4px; overflow:hidden; }
+  .month-card { background:var(--cream); padding:1.4rem; }
+  .month-name { font-family:'Playfair Display',serif; font-size:1.4rem; color:var(--soil); font-weight:700; margin-bottom:1rem; display:flex; align-items:baseline; gap:0.5rem; }
+  .month-season { font-size:0.58rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--sage); font-family:'DM Mono',monospace; font-weight:400; }
+  .now-badge { background:var(--leaf); color:var(--soil); font-size:0.5rem; letter-spacing:0.18em; text-transform:uppercase; padding:0.15rem 0.5rem; border-radius:999px; font-family:'DM Mono',monospace; font-weight:500; margin-left:auto; align-self:center; }
+  .task-list { list-style:none; display:flex; flex-direction:column; gap:0.55rem; }
+  .task-item { display:flex; gap:0.6rem; font-size:0.72rem; color:var(--earth); line-height:1.5; align-items:flex-start; }
+  .task-icon { color:var(--sage); font-size:0.6rem; margin-top:0.2rem; flex-shrink:0; }
+  .month-card.current-month { background:var(--soil); }
+  .month-card.current-month .month-name { color:var(--leaf); }
+  .month-card.current-month .month-season { color:var(--sage); }
+  .month-card.current-month .task-item { color:var(--fog); opacity:0.85; }
+  .month-card.current-month .task-icon { color:var(--leaf); }
+
+  /* ── TIMELINE ── */
+  .timeline-wrap { overflow-x:auto; border-radius:4px; border:1px solid var(--straw); background:var(--cream); }
+  table.harvest-table { width:100%; min-width:700px; border-collapse:collapse; }
+  .harvest-table th { background:var(--soil); color:var(--straw); font-size:0.6rem; letter-spacing:0.15em; text-transform:uppercase; font-weight:400; padding:0.7rem 0.8rem; text-align:center; white-space:nowrap; }
+  .harvest-table th:first-child { text-align:left; }
+  .harvest-table td { border-bottom:1px solid var(--parchment); padding:0.55rem 0.8rem; font-size:0.72rem; color:var(--soil); }
+  .harvest-table tr:hover td { background:var(--fog); }
+  .crop-name-cell { font-family:'Instrument Serif',serif; font-size:0.9rem !important; }
+  .dot-bar { display:flex; justify-content:center; }
+  .legend { display:flex; gap:1.5rem; flex-wrap:wrap; padding:1rem 1.2rem; background:var(--parchment); border-radius:4px; border:1px solid var(--straw); }
+  .legend-item { display:flex; align-items:center; gap:0.5rem; font-size:0.65rem; color:var(--earth); }
+  .legend-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+  @media(max-width:640px) {
+    .header-inner { flex-direction:column; align-items:flex-start; gap:1rem; }
+    .row-cells { grid-template-columns:repeat(2,1fr); }
+    .recipe-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-title">
+      <span class="header-eyebrow">🌱 Sydney, NSW · Autumn/Winter 2025–26</span>
+      <h1>Pod<em>Pantry</em> Planner</h1>
+      <div class="bed-stats">
+        <span class="stat-pill">200 × 100 cm</span>
+        <span class="stat-pill">26 cm depth</span>
+        <span class="stat-pill">440 L soil</span>
+        <span class="stat-pill">64 L reservoir</span>
+        <span class="stat-pill">Large Vegepod</span>
+      </div>
+    </div>
+    <div class="header-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:0.75rem;">
+      <button onclick="shareApp()" id="shareBtn" style="background:rgba(154,184,122,0.2);border:1px solid rgba(154,184,122,0.4);color:var(--leaf);padding:0.45rem 1rem;border-radius:999px;font-family:'DM Mono',monospace;font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;white-space:nowrap;">⬆ Share</button>
+      <span style="opacity:0.6;font-size:0.7rem;line-height:1.8;letter-spacing:0.05em;text-align:right;">v2.0 · Sydney, NSW</span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <button class="tab-btn active" data-tab="map">🗺 Bed Map</button>
+    <button class="tab-btn" data-tab="kitchen">🍳 Kitchen</button>
+    <button class="tab-btn" data-tab="crops">🌿 Crops</button>
+    <button class="tab-btn" data-tab="calendar">📅 Calendar</button>
+    <button class="tab-btn" data-tab="timeline">📊 Timeline</button>
+  </div>
+</nav>
+
+<main>
+  <!-- BED MAP -->
+  <div class="tab-panel active" id="tab-map">
+    <p class="section-label">Tap any cell to update its growth stage · Changes unlock recipes in Kitchen</p>
+    <div class="bed-diagram">
+      <div class="bed-header-bar">
+        <span>← Back row (tallest)</span>
+        <span>200 × 100 cm · Large Vegepod</span>
+        <span>Front edge →</span>
+      </div>
+      <div class="bed-rows" id="bedRows"></div>
+      <div style="padding:0.4rem 1.2rem 0.6rem;text-align:center;font-size:0.55rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--straw);opacity:0.3;">↑ North (back wall)</div>
+    </div>
+    <div class="stage-legend">
+      <div class="stage-legend-item"><div class="stage-legend-dot" style="background:rgba(255,255,255,0.15)"></div>Empty</div>
+      <div class="stage-legend-item"><div class="stage-legend-dot" style="background:var(--stage-planted)"></div>Just planted</div>
+      <div class="stage-legend-item"><div class="stage-legend-dot" style="background:var(--stage-developing)"></div>Developing</div>
+      <div class="stage-legend-item"><div class="stage-legend-dot" style="background:var(--stage-ready)"></div>Ready to pick</div>
+      <div class="stage-legend-item"><div class="stage-legend-dot" style="background:var(--stage-cleared)"></div>Cleared</div>
+    </div>
+  </div>
+
+  <!-- KITCHEN -->
+  <div class="tab-panel" id="tab-kitchen">
+    <div class="kitchen-header">
+      <div>
+        <p class="section-label" style="margin-bottom:0.4rem">Recipes from your garden</p>
+        <p class="kitchen-intro">Recipes appear when crops are marked <strong>Ready to Pick</strong> in the Bed Map. Green tags show what's coming from your garden.</p>
+      </div>
+      <div class="ready-count-pill" id="readyCount">0 crops ready</div>
+    </div>
+    <div id="recipeContainer"></div>
+  </div>
+
+  <!-- CROPS -->
+  <div class="tab-panel" id="tab-crops">
+    <div class="filter-bar">
+      <span class="section-label" style="margin-bottom:0;margin-right:0.5rem;">Filter:</span>
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="Seedling">Seedlings</button>
+      <button class="filter-btn" data-filter="Seedling/Herb pot">Herbs</button>
+      <button class="filter-btn" data-filter="Direct sow">Direct Sow</button>
+      <button class="filter-btn" data-filter="Spring later">Spring Later</button>
+    </div>
+    <div class="crop-grid" id="cropGrid"></div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="tab-panel" id="tab-calendar">
+    <p class="section-label">Monthly Task Guide · Mar – Sep</p>
+    <div class="calendar-grid" id="calendarGrid"></div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="tab-panel" id="tab-timeline">
+    <p class="section-label">Plant &amp; Harvest Windows by Crop</p>
+    <div class="timeline-wrap"><table class="harvest-table" id="timelineTable"></table></div>
+    <div class="legend" style="margin-top:1rem;">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--straw)"></div>Plant window</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--moss)"></div>Harvest window</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--leaf)"></div>Year-round</div>
+    </div>
+  </div>
+</main>
+
+<!-- Stage picker modal -->
+<div class="modal-backdrop" id="modalBackdrop" style="display:none">
+  <div class="modal">
+    <span class="modal-crop-emoji" id="modalCropEmoji">🌿</span>
+    <div class="modal-crop-name" id="modalCropName">Lettuce</div>
+    <div class="modal-subtitle">Update Growth Stage</div>
+    <button class="stage-btn s-empty"     data-stage="empty">    <span class="stage-btn-icon">○</span>Empty / Not planted</button>
+    <button class="stage-btn s-planted"   data-stage="planted">  <span class="stage-btn-icon">🌱</span>Just Planted</button>
+    <button class="stage-btn s-developing"data-stage="developing"><span class="stage-btn-icon">🌿</span>Developing</button>
+    <button class="stage-btn s-ready"     data-stage="ready">    <span class="stage-btn-icon">✅</span>Ready to Pick</button>
+    <button class="stage-btn s-cleared"   data-stage="cleared">  <span class="stage-btn-icon">🪣</span>Cleared / Picked</button>
+    <button class="modal-cancel" id="modalCancel">Cancel</button>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+
+const crops = [
+  { name:"Silverbeet", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"May-Oct", position:"Middle rows", notes:"Cut outer leaves for repeat harvest", plantMonths:[3,4], harvestMonths:[5,6,7,8,9,10] },
+  { name:"Mixed loose-leaf lettuce", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"Apr-Aug", position:"Middle rows", notes:"Succession plant every 2–3 weeks", plantMonths:[3,4], harvestMonths:[4,5,6,7,8] },
+  { name:"Kale", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"May-Sep", position:"Back row", notes:"Tall crop; harvest lower leaves first", plantMonths:[3,4], harvestMonths:[5,6,7,8,9] },
+  { name:"Broccolino", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"Jun-Sep", position:"Back row", notes:"Produces side shoots after first cut", plantMonths:[3,4], harvestMonths:[6,7,8,9] },
+  { name:"Mini cabbage", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"Jun-Aug", position:"Back row", notes:"Allow room for heads to form", plantMonths:[3,4], harvestMonths:[6,7,8] },
+  { name:"Bok choy / tatsoi", group:"Seedling", plant_window:"Late Mar-May", harvest_window:"Apr-Jul", position:"Middle/front", notes:"Fast crop; replace as gaps open", plantMonths:[3,4,5], harvestMonths:[4,5,6,7] },
+  { name:"Spring onions", group:"Seedling", plant_window:"Late Mar-Apr", harvest_window:"May-Sep", position:"Edges and gaps", notes:"Good filler crop", plantMonths:[3,4], harvestMonths:[5,6,7,8,9] },
+  { name:"Parsley", group:"Seedling/Herb pot", plant_window:"Late Mar-Apr", harvest_window:"May onward", position:"Front edge", notes:"Steady harvest herb", plantMonths:[3,4], harvestMonths:[5,6,7,8,9,10,11,12] },
+  { name:"Thyme", group:"Seedling/Herb pot", plant_window:"Late Mar-Apr", harvest_window:"Year-round", position:"Front edge", notes:"Keep in sunny edge position", plantMonths:[3,4], harvestMonths:[1,2,3,4,5,6,7,8,9,10,11,12] },
+  { name:"Oregano", group:"Seedling/Herb pot", plant_window:"Late Mar-Apr", harvest_window:"Year-round", position:"Front edge", notes:"Trim often to keep compact", plantMonths:[3,4], harvestMonths:[1,2,3,4,5,6,7,8,9,10,11,12] },
+  { name:"Spinach", group:"Direct sow", plant_window:"Late Mar-May", harvest_window:"Apr-Aug", position:"Front/middle gaps", notes:"Cut-and-come-again; great in pasta, eggs & smoothies", plantMonths:[3,4,5], harvestMonths:[4,5,6,7,8] },
+  { name:"Snow peas", group:"Direct sow", plant_window:"Late Mar-Apr", harvest_window:"Jun-Sep", position:"Middle/back spots", notes:"Use dwarf varieties; sweet snacking straight off the plant", plantMonths:[3,4], harvestMonths:[6,7,8,9] },
+  { name:"Short carrots", group:"Direct sow", plant_window:"Late Mar-Apr", harvest_window:"Jun-Aug", position:"Front/deeper spots", notes:"Use short or round varieties", plantMonths:[3,4], harvestMonths:[6,7,8] },
+  { name:"Dwarf peas / broad beans", group:"Direct sow", plant_window:"Late Mar-Apr", harvest_window:"Jun-Sep", position:"Back row", notes:"Use dwarf types under cover", plantMonths:[3,4], harvestMonths:[6,7,8,9] },
+  { name:"Garlic", group:"Direct sow", plant_window:"Late Mar-Apr", harvest_window:"Spring", position:"Front edge", notes:"Plant cloves individually", plantMonths:[3,4], harvestMonths:[9,10,11] },
+  { name:"Dwarf cherry tomatoes", group:"Spring later", plant_window:"Sep", harvest_window:"Dec-Feb", position:"Back/sunniest section", notes:"Wait until spring warmth returns", plantMonths:[9], harvestMonths:[12,1,2] }
+];
+
+const layout = [
+  { label:"Back row",   crops:[{name:"Kale",emoji:"🥬"},{name:"Broccolino",emoji:"🥦"},{name:"Mini cabbage",emoji:"🥬"},{name:"Dwarf peas",emoji:"🫛"}] },
+  { label:"Middle A",   crops:[{name:"Silverbeet",emoji:"🌿"},{name:"Lettuce",emoji:"🥗"},{name:"Bok choy",emoji:"🥬"},{name:"Spring onions",emoji:"🧅"}] },
+  { label:"Middle B",   crops:[{name:"Silverbeet",emoji:"🌿"},{name:"Lettuce",emoji:"🥗"},{name:"Spinach",emoji:"🌱"},{name:"Snow peas",emoji:"🫛"}] },
+  { label:"Front edge", crops:[{name:"Parsley",emoji:"🌿"},{name:"Thyme",emoji:"🌿"},{name:"Oregano",emoji:"🌿"},{name:"Carrots/Garlic",emoji:"🥕"}] }
+];
+
+const calendar = [
+  { month:"March",    tasks:["Buy seedlings and seed packets","Fill gaps with herbs and spring onions","Set initial bed layout"] },
+  { month:"April",    tasks:["Main planting month","Direct sow spinach, snow peas, carrots, peas or beans, garlic","Start succession sowing spinach and lettuce"] },
+  { month:"May",      tasks:["Harvest first spinach and lettuce","Top up mulch and compost","Replace harvested gaps with bok choy or more spinach"] },
+  { month:"June",     tasks:["Harvest leafy greens often","Watch brassicas form heads and side shoots","Direct sow another round of spinach if space opens"] },
+  { month:"July",     tasks:["Continue cut-and-come-again harvests","Feed soil lightly","Clear finished fast crops"] },
+  { month:"August",   tasks:["Finish cool-season harvests","Plan spring rotation","Prepare space for tomatoes later"] },
+  { month:"September",tasks:["Plant dwarf cherry tomatoes","Swap out tired winter crops","Use the sunniest section for tomatoes"] }
+];
+
+// Recipes: required[] = crop names that trigger the recipe (fuzzy matched)
+const allRecipes = [
+  { id:"smoothie", emoji:"🥤", title:"Garden Green Smoothie", time:"5 min",
+    required:["Spinach","Kale"], optional:["Parsley"],
+    ingredients:["Big handful spinach or kale","1 banana","1 cup milk or oat milk","1 tbsp honey","Ice"],
+    method:"Blend fresh leaves with banana, milk, honey and ice until smooth. Pour and drink immediately.",
+    tip:"A few parsley leaves sneak in beautifully — kids won't taste it but it adds extra iron." },
+  { id:"stirfry", emoji:"🥢", title:"Quick Winter Stir-fry", time:"15 min",
+    required:["Bok choy","Spring onions","Snow peas"], optional:["Thyme","Oregano"],
+    ingredients:["Bok choy or tatsoi","Handful snow peas","Spring onions","2 garlic cloves","Soy sauce","Sesame oil","Noodles or rice"],
+    method:"Blanch noodles. Heat oil in wok, fry garlic and spring onions until fragrant. Toss in bok choy and snow peas, stir-fry 2–3 min. Add soy sauce and sesame oil, serve over noodles.",
+    tip:"Snow peas from the garden are much sweeter — add them last so they stay crisp." },
+  { id:"omelette", emoji:"🍳", title:"Garden Herb Omelette", time:"10 min",
+    required:["Parsley","Spinach"], optional:["Spring onions","Thyme","Oregano"],
+    ingredients:["3 eggs","Handful spinach","Parsley (chopped)","Spring onions","Butter","Salt & pepper","Cheese (optional)"],
+    method:"Whisk eggs with salt and pepper. Melt butter in pan. Pour in eggs, scatter spinach, parsley and spring onions. When edges set, fold and serve.",
+    tip:"Chop herbs finely — you can use a much bigger handful without it overpowering the egg." },
+  { id:"pasta", emoji:"🍝", title:"Silverbeet & Garlic Pasta", time:"20 min",
+    required:["Silverbeet"], optional:["Parsley","Oregano","Spring onions"],
+    ingredients:["4 silverbeet stems & leaves","3 garlic cloves","Olive oil","Pasta of choice","Parmesan","Chilli flakes","Salt"],
+    method:"Cook pasta al dente. Sauté sliced garlic in olive oil until golden. Add roughly chopped silverbeet, toss 3 min until wilted. Toss through drained pasta with pasta water. Finish with parmesan.",
+    tip:"Slice the stalks thinly and add 1 minute before the leaves — they hold their texture nicely." },
+  { id:"soup", emoji:"🍲", title:"Kale & White Bean Soup", time:"30 min",
+    required:["Kale"], optional:["Silverbeet","Spinach","Thyme","Parsley"],
+    ingredients:["4 kale leaves","1 can white beans","1 onion","2 garlic cloves","Thyme","4 cups veg stock","Olive oil","Crusty bread"],
+    method:"Sauté onion and garlic in oil until soft. Add thyme, beans and stock, bring to a simmer. Tear in kale and simmer 10 min until tender. Season well, serve with bread.",
+    tip:"Make a double batch — this gets noticeably better the next day." },
+  { id:"slaw", emoji:"🥗", title:"Raw Broccolino Slaw", time:"10 min",
+    required:["Broccolino"], optional:["Spring onions","Parsley","Carrots/Garlic"],
+    ingredients:["2 heads broccolino (thinly sliced raw)","Spring onions","Parsley","Lemon juice","Olive oil","Honey","Salt","Toasted seeds"],
+    method:"Thinly slice broccolino into a bowl. Add sliced spring onion and chopped parsley. Whisk lemon, olive oil and honey. Toss through and top with seeds.",
+    tip:"Slicing broccolino raw sounds odd — but it's crunchy, mild and holds dressing brilliantly." },
+  { id:"carrots", emoji:"🥕", title:"Herb-Roasted Carrots", time:"35 min",
+    required:["Carrots/Garlic"], optional:["Thyme","Parsley","Oregano"],
+    ingredients:["500g short carrots (scrubbed)","Olive oil","Fresh thyme & oregano","Honey (drizzle)","Lemon zest","Salt"],
+    method:"Halve carrots, toss with olive oil, herbs, salt and honey. Roast at 200°C for 25–30 min until caramelised. Finish with lemon zest.",
+    tip:"No need to peel — scrubbing keeps more flavour and saves time." },
+  { id:"snowpea-salad", emoji:"🫛", title:"Snow Pea & Lettuce Salad", time:"10 min",
+    required:["Snow peas","Lettuce"], optional:["Spring onions","Parsley","Spinach"],
+    ingredients:["Handful snow peas","Mixed lettuce","Spring onions","Parsley","Olive oil","Lemon juice","Dijon mustard","Salt"],
+    method:"Blanch snow peas 60 sec, refresh in cold water. Toss with lettuce, spring onion and parsley. Whisk dressing and pour over.",
+    tip:"Serve while peas are still slightly warm — it softens the dressing in the best way." },
+  { id:"pesto", emoji:"🫙", title:"Garden Herb Pesto", time:"10 min",
+    required:["Parsley"], optional:["Kale","Spinach","Thyme","Oregano"],
+    ingredients:["Large bunch parsley","Optional handful kale or spinach","40g parmesan","30g pine nuts or walnuts","1–2 garlic cloves","80ml olive oil","Lemon juice","Salt"],
+    method:"Blitz parsley, greens, nuts and garlic. Stream in oil while blending. Add parmesan, lemon and salt. Adjust with more oil or water.",
+    tip:"Freeze in ice cube trays when herbs are at their peak — a cube straight into pasta is weeknight gold." },
+  { id:"cabbage-rolls", emoji:"🥬", title:"Mini Cabbage Rolls", time:"45 min",
+    required:["Mini cabbage"], optional:["Spring onions","Parsley","Oregano"],
+    ingredients:["8–10 cabbage leaves","1 cup cooked rice","300g mince or lentils","Spring onions","Garlic","Oregano","400ml tomato passata","Salt & pepper"],
+    method:"Blanch leaves 2 min to soften. Mix rice with mince, spring onion, garlic and oregano. Roll filling in each leaf. Place in baking dish, pour over passata, cover and bake 200°C for 30 min.",
+    tip:"Use smaller inner leaves for neat parcels and bigger outer ones to line the base of the dish." }
+];
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+const bedStages = layout.map(row => row.crops.map(() => 'empty'));
+let activeCell = null;
+
+// ── BED MAP ──────────────────────────────────────────────────────────────────
+function renderBedMap() {
+  const container = document.getElementById('bedRows');
+  container.innerHTML = '';
+  layout.forEach((row, ri) => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'bed-row';
+    rowEl.innerHTML = `<div class="row-label">${row.label}</div>`;
+    const cells = document.createElement('div');
+    cells.className = 'row-cells';
+    row.crops.forEach((crop, ci) => {
+      const stage = bedStages[ri][ci];
+      const cell = document.createElement('div');
+      cell.className = 'bed-cell';
+      cell.dataset.stage = stage;
+      cell.innerHTML = `
+        <span class="cell-emoji">${crop.emoji}</span>
+        <span class="cell-name">${crop.name}</span>
+        <span class="cell-stage-pip"></span>`;
+      cell.addEventListener('click', () => openModal(ri, ci));
+      cells.appendChild(cell);
+    });
+    rowEl.appendChild(cells);
+    container.appendChild(rowEl);
+  });
+}
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+function openModal(ri, ci) {
+  activeCell = { ri, ci };
+  const crop = layout[ri].crops[ci];
+  const stage = bedStages[ri][ci];
+  document.getElementById('modalCropEmoji').textContent = crop.emoji;
+  document.getElementById('modalCropName').textContent = crop.name;
+  document.querySelectorAll('.stage-btn').forEach(btn => {
+    btn.classList.toggle('btn-active', btn.dataset.stage === stage);
+  });
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('modalBackdrop').style.display = 'none';
+  activeCell = null;
+}
+
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalBackdrop').addEventListener('click', e => {
+  if (e.target.id === 'modalBackdrop') closeModal();
+});
+
+document.querySelectorAll('.stage-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!activeCell) return;
+    bedStages[activeCell.ri][activeCell.ci] = btn.dataset.stage;
+    renderBedMap();
+    renderKitchen();
+    closeModal();
+  });
+});
+
+// ── KITCHEN ──────────────────────────────────────────────────────────────────
+function getReadyCrops() {
+  const ready = new Set();
+  layout.forEach((row, ri) => row.crops.forEach((crop, ci) => {
+    if (bedStages[ri][ci] === 'ready') ready.add(crop.name);
+  }));
+  return ready;
+}
+
+function nameMatches(a, b) {
+  return a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+}
+
+function renderKitchen() {
+  const ready = getReadyCrops();
+  document.getElementById('readyCount').textContent = `${ready.size} crop${ready.size !== 1 ? 's' : ''} ready`;
+
+  const container = document.getElementById('recipeContainer');
+  const available = allRecipes.filter(r =>
+    r.required.some(req => [...ready].some(rc => nameMatches(rc, req)))
+  );
+
+  if (ready.size === 0) {
+    container.innerHTML = `<div class="no-harvest">
+      <span class="big-emoji">🌱</span>
+      <p>No crops are <strong>Ready to Pick</strong> yet.<br>Tap cells in the <strong>Bed Map</strong> to update each crop's stage.</p>
+    </div>`;
+    return;
+  }
+
+  if (available.length === 0) {
+    container.innerHTML = `<div class="no-harvest">
+      <span class="big-emoji">🤔</span>
+      <p>No matching recipes yet — check back as more crops mature!</p>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = `<div class="recipe-grid">${available.map(r => buildRecipeCard(r, ready)).join('')}</div>`;
+}
+
+function buildRecipeCard(r, ready) {
+  const allIngr = [...r.required, ...(r.optional || [])];
+  const tags = allIngr.map(ing => {
+    const isReady = [...ready].some(rc => nameMatches(rc, ing));
+    return `<span class="tag ${isReady ? 'tag-ready' : 'tag-pantry'}">${isReady ? '✓ ' : ''}${ing}</span>`;
+  }).join('');
+  return `
+    <div class="recipe-card">
+      <div class="recipe-card-head">
+        <span class="recipe-big-emoji">${r.emoji}</span>
+        <div>
+          <div class="recipe-title">${r.title}</div>
+          <div class="recipe-timing">⏱ ${r.time}</div>
+        </div>
+      </div>
+      <div class="recipe-body">
+        <div>
+          <div class="mini-label">Ingredients</div>
+          <div class="tag-row">${tags}</div>
+        </div>
+        <div>
+          <div class="mini-label">From the pantry</div>
+          <div class="recipe-method" style="opacity:0.65;font-size:0.68rem">${r.ingredients.map(i=>'• '+i).join('<br>')}</div>
+        </div>
+        <div>
+          <div class="mini-label">Method</div>
+          <div class="recipe-method">${r.method}</div>
+        </div>
+        <div class="recipe-tip">💡 ${r.tip}</div>
+      </div>
+    </div>`;
+}
+
+// ── CROPS ────────────────────────────────────────────────────────────────────
+function getCropGroupClass(g) {
+  if (g==='Seedling') return 'cg-seedling';
+  if (g==='Seedling/Herb pot') return 'cg-herb';
+  if (g==='Direct sow') return 'cg-direct';
+  return 'cg-spring';
+}
+function renderCrops(filter='all') {
+  const list = filter==='all' ? crops : crops.filter(c => c.group===filter);
+  document.getElementById('cropGrid').innerHTML = list.map(c => `
+    <div class="crop-card" data-group="${c.group}">
+      <div class="crop-name">${c.name}</div>
+      <span class="crop-group ${getCropGroupClass(c.group)}">${c.group}</span>
+      <div class="crop-timing">
+        <div class="timing-item"><span class="timing-label">Plant</span><span class="timing-value">${c.plant_window}</span></div>
+        <div class="timing-item"><span class="timing-label">Harvest</span><span class="timing-value">${c.harvest_window}</span></div>
+      </div>
+      <div class="crop-position">${c.position}</div>
+      <div class="crop-notes">${c.notes}</div>
+    </div>`).join('');
+}
+
+// ── CALENDAR ─────────────────────────────────────────────────────────────────
+function renderCalendar() {
+  const seasons = { March:'Autumn',April:'Autumn',May:'Autumn',June:'Winter',July:'Winter',August:'Late Winter',September:'Early Spring' };
+  document.getElementById('calendarGrid').innerHTML = calendar.map(m => `
+    <div class="month-card ${m.month==='March'?'current-month':''}">
+      <div class="month-name">
+        ${m.month}
+        <span class="month-season">${seasons[m.month]||''}</span>
+        ${m.month==='March'?'<span class="now-badge">Now</span>':''}
+      </div>
+      <ul class="task-list">${m.tasks.map(t=>`<li class="task-item"><span class="task-icon">◆</span>${t}</li>`).join('')}</ul>
+    </div>`).join('');
+}
+
+// ── TIMELINE ─────────────────────────────────────────────────────────────────
+function renderTimeline() {
+  const mths=[3,4,5,6,7,8,9,10,11,12,1,2];
+  const mn={1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'};
+  let html=`<thead><tr><th>Crop</th>${mths.map(m=>`<th>${mn[m]}</th>`).join('')}</tr></thead><tbody>`;
+  crops.forEach(c => {
+    const yr=c.harvest_window==='Year-round';
+    html+=`<tr><td class="crop-name-cell">${c.name}</td>`;
+    mths.forEach(m=>{
+      const ip=c.plantMonths.includes(m),ih=yr||c.harvestMonths.includes(m);
+      let bar='';
+      if(ip&&ih) bar=`<div style="height:9px;width:80%;border-radius:999px;background:linear-gradient(90deg,var(--straw),var(--moss))"></div>`;
+      else if(ip) bar=`<div style="height:9px;width:80%;border-radius:999px;background:var(--straw)"></div>`;
+      else if(yr) bar=`<div style="height:9px;width:80%;border-radius:999px;background:var(--leaf);opacity:0.5"></div>`;
+      else if(ih) bar=`<div style="height:9px;width:80%;border-radius:999px;background:var(--moss)"></div>`;
+      html+=`<td><div class="dot-bar">${bar}</div></td>`;
+    });
+    html+='</tr>';
+  });
+  document.getElementById('timelineTable').innerHTML=html+'</tbody>';
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab==='kitchen') renderKitchen();
+  });
+});
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCrops(btn.dataset.filter);
+  });
+});
+
+
+// ── SHARE ─────────────────────────────────────────────────────────────────────
+function shareApp() {
+  const btn = document.getElementById('shareBtn');
+  if (navigator.share) {
+    navigator.share({
+      title: 'PodPantry Planner 🌱',
+      text: 'My Vegepod garden planner — track growth stages and get recipes from what\'s ready to pick.',
+      url: window.location.href
+    }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      btn.textContent = '✓ Link copied!';
+      setTimeout(() => { btn.textContent = '⬆ Share'; }, 2200);
+    });
+  } else {
+    // Fallback: select the URL
+    const el = document.createElement('textarea');
+    el.value = window.location.href;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '⬆ Share'; }, 2200);
+  }
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+renderBedMap();
+renderKitchen();
+renderCrops();
+renderCalendar();
+renderTimeline();
+</script>
+</body>
+</html>
