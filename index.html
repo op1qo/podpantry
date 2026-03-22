@@ -219,9 +219,10 @@
         <span class="stat-pill">Large Vegepod</span>
       </div>
     </div>
-    <div class="header-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:0.75rem;">
-      <button onclick="shareApp()" id="shareBtn" style="background:rgba(154,184,122,0.2);border:1px solid rgba(154,184,122,0.4);color:var(--leaf);padding:0.45rem 1rem;border-radius:999px;font-family:'DM Mono',monospace;font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;white-space:nowrap;">⬆ Share</button>
-      <span style="opacity:0.6;font-size:0.7rem;line-height:1.8;letter-spacing:0.05em;text-align:right;">v2.0 · Sydney, NSW</span>
+    <div class="header-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:0.6rem;">
+      <button onclick="shareApp()" id="shareBtn" style="background:rgba(154,184,122,0.2);border:1px solid rgba(154,184,122,0.4);color:var(--leaf);padding:0.45rem 1rem;border-radius:999px;font-family:'DM Mono',monospace;font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;white-space:nowrap;">⬆ Share garden</button>
+      <span id="syncStatus" style="font-size:0.62rem;letter-spacing:0.1em;text-transform:uppercase;transition:all 0.3s;opacity:0;"></span>
+      <span style="opacity:0.5;font-size:0.65rem;letter-spacing:0.05em;text-align:right;">v2.0 · Sydney, NSW</span>
     </div>
   </div>
 </header>
@@ -239,7 +240,7 @@
 <main>
   <!-- BED MAP -->
   <div class="tab-panel active" id="tab-map">
-    <p class="section-label">Tap any cell to update its growth stage · Changes unlock recipes in Kitchen</p>
+    <p class="section-label">Tap any cell to update its stage · Changes are saved into your share link automatically</p>
     <div class="bed-diagram">
       <div class="bed-header-bar">
         <span>← Back row (tallest)</span>
@@ -409,9 +410,64 @@ const allRecipes = [
     tip:"Use smaller inner leaves for neat parcels and bigger outer ones to line the base of the dish." }
 ];
 
-// ── STATE ────────────────────────────────────────────────────────────────────
+// ── STATE & URL SYNC ─────────────────────────────────────────────────────────
+// Garden state is encoded into the URL hash as base64.
+// The full URL IS the shareable link — anyone with it sees and edits the same garden.
 const bedStages = layout.map(row => row.crops.map(() => 'empty'));
 let activeCell = null;
+let saveTimeout = null;
+
+function setSyncStatus(s) {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  const map = {
+    saving:  { text: '⏳ Saving…',      color: 'var(--straw)' },
+    saved:   { text: '✓ Synced to URL', color: 'var(--leaf)'  },
+    loaded:  { text: '✓ Garden loaded', color: 'var(--leaf)'  },
+    idle:    { text: '',                color: 'transparent'   },
+  };
+  const m = map[s] || map.idle;
+  el.textContent = m.text;
+  el.style.color = m.color;
+  el.style.opacity = s === 'idle' ? '0' : '1';
+}
+
+function stagesToStr() {
+  return bedStages.flat().join(',');
+}
+function strToStages(str) {
+  const flat = str.split(',');
+  let i = 0;
+  layout.forEach((row, ri) => row.crops.forEach((_, ci) => {
+    if (flat[i] !== undefined) bedStages[ri][ci] = flat[i];
+    i++;
+  }));
+}
+
+function saveToUrl() {
+  setSyncStatus('saving');
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => {
+    try {
+      const payload = JSON.stringify({ s: stagesToStr(), v: 1 });
+      const encoded = btoa(unescape(encodeURIComponent(payload)));
+      history.replaceState(null, '', '#g=' + encoded);
+      setSyncStatus('saved');
+      setTimeout(() => setSyncStatus('idle'), 2500);
+    } catch(e) { setSyncStatus('idle'); }
+  }, 500);
+}
+
+function loadFromUrl() {
+  const hash = window.location.hash;
+  if (!hash || !hash.startsWith('#g=')) return false;
+  try {
+    const raw = decodeURIComponent(escape(atob(hash.slice(3))));
+    const data = JSON.parse(raw);
+    if (data.s) { strToStages(data.s); return true; }
+  } catch(e) {}
+  return false;
+}
 
 // ── BED MAP ──────────────────────────────────────────────────────────────────
 function renderBedMap() {
@@ -627,36 +683,47 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 // ── SHARE ─────────────────────────────────────────────────────────────────────
 function shareApp() {
   const btn = document.getElementById('shareBtn');
+  // Make sure URL is up to date before sharing
+  try {
+    const payload = JSON.stringify({ s: stagesToStr(), v: 1 });
+    const encoded = btoa(unescape(encodeURIComponent(payload)));
+    history.replaceState(null, '', '#g=' + encoded);
+  } catch(e) {}
+  const url = window.location.href;
   if (navigator.share) {
     navigator.share({
       title: 'PodPantry Planner 🌱',
-      text: 'My Vegepod garden planner — track growth stages and get recipes from what\'s ready to pick.',
-      url: window.location.href
+      text: 'My Vegepod garden — see what\'s growing and what\'s ready to pick!',
+      url: url
     }).catch(() => {});
   } else if (navigator.clipboard) {
-    navigator.clipboard.writeText(window.location.href).then(() => {
+    navigator.clipboard.writeText(url).then(() => {
       btn.textContent = '✓ Link copied!';
-      setTimeout(() => { btn.textContent = '⬆ Share'; }, 2200);
+      setTimeout(() => { btn.textContent = '⬆ Share'; }, 2500);
     });
   } else {
-    // Fallback: select the URL
     const el = document.createElement('textarea');
-    el.value = window.location.href;
+    el.value = url;
     document.body.appendChild(el);
     el.select();
     document.execCommand('copy');
     document.body.removeChild(el);
     btn.textContent = '✓ Copied!';
-    setTimeout(() => { btn.textContent = '⬆ Share'; }, 2200);
+    setTimeout(() => { btn.textContent = '⬆ Share'; }, 2500);
   }
 }
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
+const didLoad = loadFromUrl();
 renderBedMap();
 renderKitchen();
 renderCrops();
 renderCalendar();
 renderTimeline();
+if (didLoad) {
+  setSyncStatus('loaded');
+  setTimeout(() => setSyncStatus('idle'), 2500);
+}
 </script>
 </body>
 </html>
