@@ -449,12 +449,15 @@ function saveToUrl() {
   clearTimeout(saveTimeout);
   saveTimeout = setTimeout(() => {
     try {
-      const payload = JSON.stringify({ s: stagesToStr(), v: 1 });
-      const encoded = btoa(unescape(encodeURIComponent(payload)));
-      history.replaceState(null, '', '#g=' + encoded);
+      // Simple comma-separated stage list, no JSON, no special encoding needed
+      const stageStr = stagesToStr();
+      window.location.hash = 'g=' + stageStr;
       setSyncStatus('saved');
       setTimeout(() => setSyncStatus('idle'), 2500);
-    } catch(e) { setSyncStatus('idle'); }
+    } catch(e) {
+      console.error('saveToUrl error:', e);
+      setSyncStatus('idle');
+    }
   }, 500);
 }
 
@@ -462,10 +465,14 @@ function loadFromUrl() {
   const hash = window.location.hash;
   if (!hash || !hash.startsWith('#g=')) return false;
   try {
-    const raw = decodeURIComponent(escape(atob(hash.slice(3))));
-    const data = JSON.parse(raw);
-    if (data.s) { strToStages(data.s); return true; }
-  } catch(e) {}
+    const stageStr = hash.slice(3); // remove '#g='
+    if (stageStr.length > 0) {
+      strToStages(stageStr);
+      return true;
+    }
+  } catch(e) {
+    console.error('loadFromUrl error:', e);
+  }
   return false;
 }
 
@@ -525,6 +532,7 @@ document.querySelectorAll('.stage-btn').forEach(btn => {
     bedStages[activeCell.ri][activeCell.ci] = btn.dataset.stage;
     renderBedMap();
     renderKitchen();
+    saveToUrl();
     closeModal();
   });
 });
@@ -685,9 +693,7 @@ function shareApp() {
   const btn = document.getElementById('shareBtn');
   // Make sure URL is up to date before sharing
   try {
-    const payload = JSON.stringify({ s: stagesToStr(), v: 1 });
-    const encoded = btoa(unescape(encodeURIComponent(payload)));
-    history.replaceState(null, '', '#g=' + encoded);
+    window.location.hash = 'g=' + stagesToStr();
   } catch(e) {}
   const url = window.location.href;
   if (navigator.share) {
